@@ -1,10 +1,14 @@
 import { PrismaService } from '@common/prisma/prisma.service';
 import { asCoupons, type CouponJson, type LastPriceJson } from '@common/utils';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import { bondListWhere, parseBondListQuery } from './bond-query';
+import { bondDtoMapper } from './mappers/bond-dto.mapper';
+import { buildMockBonds } from './mock-bonds';
+
 @Injectable()
-export class BondService {
+export class BondService implements OnModuleInit {
   constructor(private prismaService: PrismaService) {}
 
   private readonly logger = new Logger('BondService');
@@ -56,6 +60,50 @@ export class BondService {
         }
       });
     }
+  }
+
+  async onModuleInit() {
+    if (process.env.NODE_ENV === 'production') return;
+    try {
+      await this.seedMocks();
+    } catch (error) {
+      this.logger.error('Mock bond seed failed', error instanceof Error ? error.stack : String(error));
+    }
+  }
+
+  public async listBonds(query: Record<string, unknown>) {
+    const params = parseBondListQuery(query);
+    const now = new Date();
+    const where = bondListWhere(params, now);
+    const rows = await this.prismaService.bond.findMany({
+      where,
+      orderBy: [
+        params.sort === 'yield' ? { yield: params.order } : { maturityDate: params.order },
+        { id: 'asc' },
+      ],
+      skip: (params.page - 1) * params.limit,
+      take: params.limit + 1,
+    });
+    const hasMore = rows.length > params.limit;
+    const items = rows
+      .slice(0, params.limit)
+      .map((bond) => bondDtoMapper(bond))
+      .filter((bond) => !!bond);
+    return { items, page: params.page, limit: params.limit, hasMore };
+  }
+
+  private async seedMocks() {
+    const foreign = await this.prismaService.bond.count({
+      where: { OR: [{ ticker: null }, { NOT: { ticker: { startsWith: 'MOCK' } } }] },
+    });
+    if (foreign > 0) return;
+    const mocks = await this.prismaService.bond.count({ where: { ticker: { startsWith: 'MOCK' } } });
+    if (mocks >= 30) return;
+    await this.prismaService.$transaction([
+      this.prismaService.bond.deleteMany({ where: { ticker: { startsWith: 'MOCK' } } }),
+      this.prismaService.bond.createMany({ data: buildMockBonds() }),
+    ]);
+    this.logger.log('Seeded 30 mock bonds');
   }
 
   public getBonds(filtered = true) {

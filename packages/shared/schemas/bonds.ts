@@ -14,3 +14,12 @@ export const BondSchema = Type.Object({
 });
 
 export type BondDto = Static<typeof BondSchema>;
+
+export const BondPageSchema = Type.Object({
+  items: Type.Array(BondSchema),
+  page: Type.Integer({ minimum: 1 }),
+  limit: Type.Integer({ minimum: 1 }),
+  hasMore: Type.Boolean(),
+});
+
+export type BondPageDto = Static<typeof BondPageSchema>;

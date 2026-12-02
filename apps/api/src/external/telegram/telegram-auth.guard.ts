@@ -51,6 +51,11 @@ export class TelegramAuthGuard implements CanActivate {
       throw new UnauthorizedException('Invalid initData');
     }
 
+    const authDate = Number(data.auth_date);
+    if (!Number.isFinite(authDate) || Date.now() / 1000 - authDate > 24 * 60 * 60) {
+      throw new UnauthorizedException('initData expired');
+    }
+
     try {
       request.user = JSON.parse(data.user) as unknown as User;
     } catch {
