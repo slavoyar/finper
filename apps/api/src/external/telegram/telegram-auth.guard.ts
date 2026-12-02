@@ -4,7 +4,7 @@ import { Reflector } from '@nestjs/core';
 import * as crypto from 'crypto';
 import { FastifyRequest } from 'fastify';
 
-import { User } from './interfaces';
+import { User } from './interfaces/user';
 
 @Injectable()
 export class TelegramAuthGuard implements CanActivate {
@@ -49,6 +49,11 @@ export class TelegramAuthGuard implements CanActivate {
 
     if (hmac !== receivedHash) {
       throw new UnauthorizedException('Invalid initData');
+    }
+
+    const authDate = Number(data.auth_date);
+    if (!Number.isFinite(authDate) || Date.now() / 1000 - authDate > 24 * 60 * 60) {
+      throw new UnauthorizedException('initData expired');
     }
 
     try {

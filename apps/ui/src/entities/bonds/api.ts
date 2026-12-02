@@ -1,4 +1,4 @@
-import { BondDto } from '@finper/shared';
+import { BondPageDto } from '@finper/shared';
 import { BaseService, CancellablePromise } from '@shared/api';
 
 class BondsService extends BaseService {
@@ -6,8 +6,8 @@ class BondsService extends BaseService {
     super('/api/bonds');
   }
 
-  public fetchBonds(): CancellablePromise<Array<BondDto>> {
-    return this.api.get();
+  public fetchPage(query: string): CancellablePromise<BondPageDto> {
+    return this.api.get<BondPageDto>(`?${query}`, { doNotCancel: true } as RequestInit);
   }
 }
 

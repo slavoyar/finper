@@ -1,10 +1,14 @@
 import { PrismaService } from '@common/prisma/prisma.service';
-import { BondPresetDto } from '@finper/shared';
-import { Injectable, Logger } from '@nestjs/common';
-import { Bond, Coupon, LastPrice } from '@prisma/client';
+import { asCoupons, type CouponJson, type LastPriceJson } from '@common/utils';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+
+import { bondListWhere, parseBondListQuery } from './bond-query';
+import { bondDtoMapper } from './mappers/bond-dto.mapper';
+import { buildMockBonds } from './mock-bonds';
 
 @Injectable()
-export class BondService {
+export class BondService implements OnModuleInit {
   constructor(private prismaService: PrismaService) {}
 
   private readonly logger = new Logger('BondService');
@@ -58,6 +62,50 @@ export class BondService {
     }
   }
 
+  async onModuleInit() {
+    if (process.env.NODE_ENV === 'production') return;
+    try {
+      await this.seedMocks();
+    } catch (error) {
+      this.logger.error('Mock bond seed failed', error instanceof Error ? error.stack : String(error));
+    }
+  }
+
+  public async listBonds(query: Record<string, unknown>) {
+    const params = parseBondListQuery(query);
+    const now = new Date();
+    const where = bondListWhere(params, now);
+    const rows = await this.prismaService.bond.findMany({
+      where,
+      orderBy: [
+        params.sort === 'yield' ? { yield: params.order } : { maturityDate: params.order },
+        { id: 'asc' },
+      ],
+      skip: (params.page - 1) * params.limit,
+      take: params.limit + 1,
+    });
+    const hasMore = rows.length > params.limit;
+    const items = rows
+      .slice(0, params.limit)
+      .map((bond) => bondDtoMapper(bond))
+      .filter((bond) => !!bond);
+    return { items, page: params.page, limit: params.limit, hasMore };
+  }
+
+  private async seedMocks() {
+    const foreign = await this.prismaService.bond.count({
+      where: { OR: [{ ticker: null }, { NOT: { ticker: { startsWith: 'MOCK' } } }] },
+    });
+    if (foreign > 0) return;
+    const mocks = await this.prismaService.bond.count({ where: { ticker: { startsWith: 'MOCK' } } });
+    if (mocks >= 30) return;
+    await this.prismaService.$transaction([
+      this.prismaService.bond.deleteMany({ where: { ticker: { startsWith: 'MOCK' } } }),
+      this.prismaService.bond.createMany({ data: buildMockBonds() }),
+    ]);
+    this.logger.log('Seeded 30 mock bonds');
+  }
+
   public getBonds(filtered = true) {
     if (!filtered) {
       return this.prismaService.bond.findMany();
@@ -80,48 +128,12 @@ export class BondService {
     });
   }
 
-  public getFilteredBonds(
-    preset: Pick<BondPresetDto, 'minDuration' | 'maxDuration' | 'riskLevels' | 'count'>
-  ) {
-    const { minDuration, maxDuration, riskLevels } = preset;
-
-    const getDate = (duration?: number) => {
-      if (!duration) {
-        return undefined;
-      }
-      return new Date(Date.now() + duration * (365.25 / 12) * 24 * 60 * 60 * 1000);
-    };
-
-    return this.prismaService.bond.findMany({
-      where: {
-        AND: [
-          {
-            NOT: {
-              amortizationFlag: true,
-            },
-          },
-          {
-            maturityDate: {
-              gte: getDate(minDuration),
-              lte: getDate(maxDuration),
-            },
-          },
-          riskLevels.length > 0 ? { riskLevel: { in: riskLevels } } : {},
-        ],
-      },
-      orderBy: {
-        yield: 'desc',
-      },
-      take: preset.count,
-    });
-  }
-
-  public async updateOrInsertBonds(bonds: Omit<Bond, 'id'>[]) {
+  public async updateOrInsertBonds(bonds: Prisma.BondCreateInput[]) {
     // build tasks (functions) so DB calls start per-batch
     const tasks = bonds.map(
       (bond) => () =>
         this.prismaService.bond.upsert({
-          where: { uid: bond.uid },
+          where: { uid: bond.uid ?? '' },
           update: { ...bond, coupons: undefined, lastPrice: undefined },
           create: bond,
         })
@@ -130,7 +142,7 @@ export class BondService {
     await this.runAllSettledBatched(tasks, 50, 'updateOrInsertBonds');
   }
 
-  public async fillCoupons(couponsPerBond: { uid: string; coupons: Coupon[] }[]) {
+  public async fillCoupons(couponsPerBond: { uid: string; coupons: CouponJson[] }[]) {
     const tasks = couponsPerBond.map(
       ({ uid, coupons }) =>
         () =>
@@ -149,11 +161,12 @@ export class BondService {
     const bonds = await this.getBonds();
     const tasks = bonds
       .map((bond) => {
-        const updateCoupons = bond.coupons.filter((coupon) => {
-          return coupon.couponEndDate && coupon.couponEndDate > new Date();
+        const coupons = asCoupons(bond.coupons);
+        const updateCoupons = coupons.filter((coupon) => {
+          return coupon.couponEndDate && new Date(coupon.couponEndDate) > new Date();
         });
 
-        if (updateCoupons.length !== bond.coupons.length) {
+        if (updateCoupons.length !== coupons.length) {
           return () =>
             this.prismaService.bond.update({
               where: { uid: bond.uid },
@@ -169,7 +182,7 @@ export class BondService {
     await this.runAllSettledBatched(tasks, 50, 'updateCoupons');
   }
 
-  public async updatePrices(prices: LastPrice[]) {
+  public async updatePrices(prices: LastPriceJson[]) {
     const tasks = prices
       .filter((price) => !!price.instrumentUid)
       .map(

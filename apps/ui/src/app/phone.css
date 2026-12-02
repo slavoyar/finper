@@ -1,0 +1,387 @@
+/* Yield amber is the scan color. Risk is teal, violet, or coral. Name, price, and months stay paper and steel. */
+:root {
+  color-scheme: dark;
+  --canvas: #121920;
+  --surface: #1c2733;
+  --raised: #243140;
+  --ink: #f3efe6;
+  --dim: #c5d0da;
+  --line: #3d4e60;
+  --yield: #ffc14a;
+  --risk-low: #7ddec8;
+  --risk-mid: #d7b6ff;
+  --risk-high: #ff9b86;
+  --paper: #f3efe6;
+  --paper-ink: #17202a;
+  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+::selection {
+  background: var(--yield);
+  color: var(--paper-ink);
+}
+
+body::-webkit-scrollbar {
+  width: 10px;
+}
+
+body::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 999px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--yield);
+  outline-offset: 2px;
+}
+
+button,
+input {
+  font: inherit;
+  caret-color: var(--yield);
+}
+
+.phone {
+  width: min(100%, 28rem);
+  min-height: 100dvh;
+  margin: 0 auto;
+  background: var(--surface);
+}
+
+.screen,
+.doc,
+.gate {
+  padding: 20px 16px calc(24px + env(safe-area-inset-bottom));
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.filters-open,
+.choice,
+.text-button,
+.close,
+.legal a,
+.doc-back {
+  min-height: 44px;
+}
+
+.filters-open,
+.close,
+.text-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.filters-open {
+  border: 0;
+  background: var(--paper);
+  color: var(--paper-ink);
+  font-weight: 650;
+}
+
+.filters-open:active,
+.close:active,
+.text-button:active {
+  filter: brightness(0.94);
+}
+
+.summary {
+  margin: 10px 0 16px;
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+
+.bond-list,
+.skeletons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bond {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+  min-height: 64px;
+}
+
+.bond:hover,
+.bond:active {
+  background: var(--raised);
+}
+
+.name {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+
+.yield {
+  color: var(--yield);
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.risk-low {
+  color: var(--risk-low);
+}
+
+.risk-mid {
+  color: var(--risk-mid);
+}
+
+.risk-high {
+  color: var(--risk-high);
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skeleton {
+  height: 64px;
+  margin: 8px 0;
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--raised), #2d3e50 50%, var(--raised));
+  background-size: 200% 100%;
+  animation: sheen 1.1s ease-out infinite;
+}
+
+.status {
+  margin: 8px 0 0;
+  color: var(--ink);
+}
+
+.status p {
+  margin: 0 0 12px;
+}
+
+.text-button,
+.close {
+  border: 1px solid var(--dim);
+  background: transparent;
+  color: var(--ink);
+}
+
+.legal {
+  display: flex;
+  gap: 16px;
+  margin-top: 28px;
+}
+
+.legal a,
+.doc-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding-inline: 4px;
+  color: var(--dim);
+  font-size: 0.875rem;
+  text-underline-offset: 3px;
+}
+
+.sheet {
+  position: fixed;
+  right: auto;
+  bottom: 0;
+  left: 50%;
+  width: min(100%, 28rem);
+  max-width: min(100%, 28rem);
+  max-height: min(85dvh, 40rem);
+  margin: 0;
+  padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+  overflow: auto;
+  color: var(--ink);
+  background: var(--surface);
+  border: 0;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -16px 40px rgb(10 16 22 / 55%);
+  translate: -50% 0;
+}
+
+.sheet::backdrop {
+  background: rgb(10 16 22 / 62%);
+}
+
+.sheet[open] {
+  animation: rise 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sheet h2 {
+  margin: 12px 0;
+  font-size: 1.125rem;
+  letter-spacing: -0.02em;
+}
+
+.group {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.group legend {
+  margin-bottom: 4px;
+  font-weight: 650;
+}
+
+.choice {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.choice input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--paper);
+}
+
+.choice input:checked {
+  accent-color: var(--choice, var(--paper));
+}
+
+.months {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.months label,
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+
+.months input {
+  height: 44px;
+  width: 100%;
+  padding: 0 12px;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.months input::placeholder {
+  color: var(--dim);
+}
+
+.field-error {
+  margin: 8px 0 0;
+  color: var(--risk-high);
+}
+
+.sheet .close {
+  margin-top: 8px;
+}
+
+.doc p,
+.gate p {
+  max-width: 65ch;
+  color: var(--dim);
+}
+
+.doc h1,
+.gate h1 {
+  color: var(--ink);
+}
+
+.doc-back {
+  margin-bottom: 16px;
+}
+
+.gate a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 16px;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+@keyframes rise {
+  from {
+    translate: -50% 16px;
+    filter: blur(3px);
+  }
+
+  to {
+    translate: -50% 0;
+    filter: blur(0);
+  }
+}
+
+@keyframes sheen {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet[open],
+  .skeleton {
+    animation: none;
+  }
+}
